@@ -19,10 +19,13 @@ closed-loop workflow in [everystate-ephyra](../everystate-ephyra/SKILL.md).
 
 ## Shared References & macOS Examples (Load On Demand)
 
-- **Core engine & gates:**
+- **Core engine, E2E, security & repo contract:**
   [everystate-reference.md](../../references/everystate-reference.md),
   [ephyra-reference.md](../../references/ephyra-reference.md),
-  [integration-patterns.md](../../references/integration-patterns.md)
+  [integration-patterns.md](../../references/integration-patterns.md),
+  [e2e-and-security-testing.md](../../references/e2e-and-security-testing.md),
+  [VERIFICATION.md template](../../templates/VERIFICATION.md),
+  [verification-auditor agent](../../agents/verification-auditor.md)
 - **macOS Worked Examples:**
   [MacDocumentSave.tla](../../examples/macos/MacDocumentSave.tla),
   [MacDocumentSave.cfg](../../examples/macos/MacDocumentSave.cfg),
@@ -111,8 +114,12 @@ python3 <PLUGIN_ROOT>/scripts/check_env.py --platform macos
 
 ---
 
-## 3. macOS-Specific Pitfalls to Avoid
+## 3. Full-Stack E2E, Security, Convergence & macOS Pitfalls
 
-- **macOS `XCUITest` Accessibility Permission:** Ensure the terminal / Xcode runner has Accessibility permission in *System Settings > Privacy & Security > Accessibility* on the macOS host; report clearly as an **Environment** issue if missing (never weaken tests).
-- **App Sandbox temp paths:** In sandboxed macOS apps, write `CONFORM_TRACE_PATH` inside the app's container `FileManager.default.temporaryDirectory` (via `CONFORM_TRACE_AUTO=1`) rather than `/tmp` if sandbox blocks writes outside the container.
+- **Risk Tiers & `VERIFICATION.md`:** Select **`Quick` / `Standard` / `Deep`** from repo-local `VERIFICATION.md` (auto-updater, App Sandbox, iCloud sync, and document save paths -> `Deep`).
+- **Tier 2.5 Visual & Release-Bundle E2E:** Inspect `MacScriptRunnerTests.swift` `XCTAttachment` window screenshots, use `fault_proxy.py --upstream` for real sync backends, and run one uninstrumented Release `.app` launch smoke check (see [e2e-and-security-testing.md](../../references/e2e-and-security-testing.md)).
+- **Security Layer (`Deep` mode):** Fuzz symlink swaps, `../` path traversal, malformed `NSPasteboard`/URL-scheme payloads, and App Sandbox / security-scoped bookmark boundaries.
+- **Fresh-Context Audit & Convergence:** Invoke `verification-auditor` in `Deep` mode, cap fix cycles at 3 (fix whole menu-validation/undo bug classes), archive confirmed bugs under `traces/incidents/`, and emit `--pr-summary`.
+- **macOS `XCUITest` Accessibility Permission:** Ensure the terminal / Xcode runner has Accessibility permission in *System Settings > Privacy & Security > Accessibility*; report as an **Environment** issue if missing (never weaken tests).
+- **App Sandbox temp paths:** In sandboxed macOS apps, write `CONFORM_TRACE_PATH` inside the app container (`CONFORM_TRACE_AUTO=1`) rather than `/tmp`.
 - **Tier 1 PASS + Tier 2 `conform` exit `20`:** Usually indicates missing `validateMenuItem` / `.disabled()` on a macOS menu command, AppKit responder-chain routing to the wrong window, or SwiftUI macOS `FocusedValues` returning stale window state!

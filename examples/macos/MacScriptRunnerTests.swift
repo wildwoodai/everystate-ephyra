@@ -91,5 +91,13 @@ final class MacScriptRunnerTests: XCTestCase {
             // Real macOS desktop invariants after every step:
             XCTAssertNotEqual(app.state, .notRunning, "macOS app crashed at step \(s.step): \(s.raw)")
         }
+
+        // Capture final window screenshot for visual/layout review:
+        if app.windows.firstMatch.exists {
+            let finalShot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+            finalShot.name = "final_macos_window"
+            finalShot.lifetime = .keepAlways
+            add(finalShot)
+        }
     }
 }

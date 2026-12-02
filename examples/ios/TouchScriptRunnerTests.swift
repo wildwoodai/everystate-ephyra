@@ -133,5 +133,11 @@ final class TouchScriptRunnerTests: XCTestCase {
             XCTAssertNotEqual(app.state, .notRunning, "App crashed at step \(s.step): \(s.raw)")
             XCTAssertTrue(app.windows.firstMatch.exists, "Missing/blank window at step \(s.step): \(s.raw)")
         }
+
+        // Capture final visual proof screenshot (inspected against design & AX5 layout guidelines):
+        let finalShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        finalShot.name = "final_ios_state"
+        finalShot.lifetime = .keepAlways
+        add(finalShot)
     }
 }

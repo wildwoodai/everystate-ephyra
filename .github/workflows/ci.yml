@@ -22,13 +22,14 @@ jobs:
       - name: Install everystate CLI
         run: npm install -g everystate
 
-      - name: Verify all 5 TLA+ specs, 7 broken mutation configs, and conform traces
+      - name: Verify all 5 TLA+ specs, 7 broken configs, traces, incident corpus & PR summary
         run: |
           python3 -W error scripts/run_verification_gate.py \
             --spec examples/core/SpecOracle.tla \
             --broken-cfg examples/core/SpecOracle.tla=examples/core/SpecOracleBroken.cfg \
             --trace examples/core/SpecOracle.tla=examples/core/valid_trace.jsonl \
             --expect-mismatch examples/core/SpecOracle.tla=examples/core/negative_trace.jsonl \
+            --incidents-dir examples/core/SpecOracle.tla=examples/core/incidents \
             --require-actions-from-spec examples/core/SpecOracle.tla \
             --fail-on-notes \
             --spec examples/web/WebCartSync.tla \
@@ -40,7 +41,13 @@ jobs:
             --spec examples/macos/MacDocumentSave.tla \
             --broken-cfg examples/macos/MacDocumentSave.tla=examples/macos/MacDocumentSaveBroken.cfg \
             --spec examples/windows/WinDocumentSave.tla \
-            --broken-cfg examples/windows/WinDocumentSave.tla=examples/windows/WinDocumentSaveBroken.cfg
+            --broken-cfg examples/windows/WinDocumentSave.tla=examples/windows/WinDocumentSaveBroken.cfg \
+            --risk-tier deep \
+            --blind-spot "Bounded model constants (MaxOps <= 3)" \
+            --rollback "Disable feature flag or revert commit" \
+            --pr-summary /tmp/pr-proof.md
+          grep -q "Verification Proof" /tmp/pr-proof.md
+          grep -q "Incident Eval Corpus" /tmp/pr-proof.md
 
       - name: Verify JS worker syntax, fault_proxy, trace_to_seed, and Markdown links
         run: |

@@ -1,0 +1,6 @@
+{"state": {"sent": 0, "inFlight": 0, "charges": 0, "seen": false, "replies": 0, "confirmed": false}}
+{"action": "Send", "state": {"sent": 1, "inFlight": 1}}
+{"action": "Handle", "state": {"inFlight": 0, "charges": 1, "seen": true, "replies": 1}}
+{"action": "LoseReply", "state": {"replies": 0}}
+{"action": "Send", "state": {"sent": 2, "inFlight": 1}}
+{"action": "Handle", "state": {"inFlight": 0, "charges": 2, "seen": true, "replies": 1}}

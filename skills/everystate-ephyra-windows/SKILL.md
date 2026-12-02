@@ -19,10 +19,13 @@ closed-loop workflow in [everystate-ephyra](../everystate-ephyra/SKILL.md).
 
 ## Shared References & Windows Examples (Load On Demand)
 
-- **Core engine & gates:**
+- **Core engine, E2E, security & repo contract:**
   [everystate-reference.md](../../references/everystate-reference.md),
   [ephyra-reference.md](../../references/ephyra-reference.md),
-  [integration-patterns.md](../../references/integration-patterns.md)
+  [integration-patterns.md](../../references/integration-patterns.md),
+  [e2e-and-security-testing.md](../../references/e2e-and-security-testing.md),
+  [VERIFICATION.md template](../../templates/VERIFICATION.md),
+  [verification-auditor agent](../../agents/verification-auditor.md)
 - **Windows Worked Examples:**
   [WinDocumentSave.tla](../../examples/windows/WinDocumentSave.tla),
   [WinDocumentSave.cfg](../../examples/windows/WinDocumentSave.cfg),
@@ -110,8 +113,12 @@ python3 <PLUGIN_ROOT>/scripts/check_env.py --platform windows
 
 ---
 
-## 3. Windows-Specific Pitfalls to Avoid
+## 3. Full-Stack E2E, Security, Convergence & Windows Pitfalls
 
-- **Never run FlaUI in a locked RDP/headless session** without an interactive desktop session (Windows UIA requires an active desktop; document clearly as an **Environment** constraint if headless CI lacks one).
+- **Risk Tiers & `VERIFICATION.md`:** Select **`Quick` / `Standard` / `Deep`** from repo-local `VERIFICATION.md` (installers/MSIX, auto-updater, file locks, auth, IPC -> `Deep`).
+- **Tier 2.5 Visual & Release-Bundle E2E:** Inspect `FlaUIScriptRunnerTests.cs` `Capture.Element` screenshots across 100% and 150–200% DPI scaling, use `fault_proxy.py --upstream` for real backends, and smoke-test the uninstrumented Release/MSIX binary (see [e2e-and-security-testing.md](../../references/e2e-and-security-testing.md)).
+- **Security Layer (`Deep` mode):** Fuzz Windows path traversal (`..\`), NTFS Alternate Data Streams (`file.txt:ads`), reserved names (`CON`/`NUL`/`COM1`), UNC paths (`\\host\share`), privilege/UAC boundaries, and unsafe IPC payloads.
+- **Fresh-Context Audit & Convergence:** Invoke `verification-auditor` in `Deep` mode, cap fix cycles at 3 (fix whole `async void` / file-sharing bug classes), archive confirmed bugs under `traces/incidents/`, and emit `--pr-summary`.
+- **Never run FlaUI in a locked RDP/headless session** without an interactive desktop session (Windows UIA requires an active desktop; document as an **Environment** constraint if headless CI lacks one).
 - **Avoid `async void` in handlers:** If your TLA+ spec or Ephyra catches an overlapping UI operation, check first for `async void` event handlers lacking re-entrancy guards or missing `CanExecute` updates!
 - **Tier 1 PASS + Tier 2 `conform` exit `20`:** Usually indicates XAML binding not refreshing `IsEnabled`/`CanExecuteChanged`, WinUI `ContentDialog` double-show crash, or Win32 `FileShare` flag mismatch on real NTFS!

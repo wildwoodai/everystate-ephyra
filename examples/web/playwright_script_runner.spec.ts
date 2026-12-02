@@ -44,6 +44,8 @@ test('replay canonical everystate/Ephyra script across two tabs', async ({ brows
   const appUrl = process.env.APP_URL ?? 'http://127.0.0.1:5173';
   const faultProxyUrl = process.env.FAULT_PROXY_URL ?? 'http://127.0.0.1:18080';
   const traceOut = process.env.CONFORM_TRACE_PATH ?? 'traces/web_tier2.jsonl';
+  const screenshotDir = process.env.SCREENSHOT_DIR ?? 'traces/screenshots/web';
+  mkdirSync(screenshotDir, { recursive: true });
 
   const script: CanonicalReplayScript = JSON.parse(readFileSync(scriptPath!, 'utf8'));
   expect(script.schemaVersion).toBe(1);
@@ -114,8 +116,15 @@ test('replay canonical everystate/Ephyra script across two tabs', async ({ brows
         throw new Error(`Unmapped canonical action at step ${s.step}: ${s.raw}`);
     }
 
+    if (runtimeErrors.length > 0) {
+      await page.screenshot({ path: `${screenshotDir}/fail_step_${s.step}_${s.action}.png`, fullPage: true });
+    }
     expect(runtimeErrors, `Runtime error after step ${s.step} (${s.raw})`).toEqual([]);
   }
+
+  // Capture final visual proof screenshots of both tabs for design/layout inspection:
+  await tabs.t1.screenshot({ path: `${screenshotDir}/final_t1.png`, fullPage: true });
+  await tabs.t2.screenshot({ path: `${screenshotDir}/final_t2.png`, fullPage: true });
 
   mkdirSync(dirname(traceOut), { recursive: true });
   writeFileSync(traceOut, trace.map((o) => JSON.stringify(o)).join('\n') + '\n', 'utf8');

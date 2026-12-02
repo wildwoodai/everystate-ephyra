@@ -12,6 +12,7 @@ using System.IO;
 using System.Text.Json;
 using System.Threading;
 using FlaUI.Core;
+using FlaUI.Core.Capturing;
 using FlaUI.Core.Input;
 using FlaUI.Core.WindowsAPI;
 using FlaUI.UIA3;
@@ -117,6 +118,12 @@ public sealed class FlaUIScriptRunnerTests
                 // Verify modal owner-window isn't hidden behind parent & main window remains responsive
                 Assert.True(win.Properties.ProcessId.IsSupported, $"Unresponsive UIA tree at step {s.Step}");
             }
+
+            // Capture final visual proof screenshot (verify DPI scaling & layout bounds):
+            var shotDir = Environment.GetEnvironmentVariable("SCREENSHOT_DIR")
+                ?? Path.Combine(Path.GetTempPath(), "everystate_win_screenshots");
+            Directory.CreateDirectory(shotDir);
+            Capture.Element(win).ToFile(Path.Combine(shotDir, "final_windows_main.png"));
         }
         finally
         {

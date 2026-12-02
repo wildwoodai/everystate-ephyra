@@ -2,8 +2,8 @@
   "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "everystate-ephyra",
   "displayName": "everystate + Ephyra Verification",
-  "version": "2.0.0",
-  "description": "Formal TLA+ model checking (everystate) combined with agentic Rust property-based testing (Ephyra) across backend/core, web, iOS, macOS, and Windows apps.",
+  "version": "2.1.0",
+  "description": "Risk-scaled formal TLA+ (everystate), agentic Rust PBT (Ephyra), adversarial auditing, and full-stack/visual E2E testing across backend, web, iOS, macOS, and Windows apps.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "Run comprehensive everystate + Ephyra verification on this project",

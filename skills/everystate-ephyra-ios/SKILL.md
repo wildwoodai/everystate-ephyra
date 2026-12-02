@@ -14,10 +14,13 @@ backed by the core closed-loop workflow in [everystate-ephyra](../everystate-eph
 
 ## Shared References & iOS Examples (Load On Demand)
 
-- **Core engine & gates:**
+- **Core engine, E2E, security & repo contract:**
   [everystate-reference.md](../../references/everystate-reference.md),
   [ephyra-reference.md](../../references/ephyra-reference.md),
-  [integration-patterns.md](../../references/integration-patterns.md)
+  [integration-patterns.md](../../references/integration-patterns.md),
+  [e2e-and-security-testing.md](../../references/e2e-and-security-testing.md),
+  [VERIFICATION.md template](../../templates/VERIFICATION.md),
+  [verification-auditor agent](../../agents/verification-auditor.md)
 - **iOS Worked Examples:**
   [IosTouchCheckout.tla](../../examples/ios/IosTouchCheckout.tla),
   [IosTouchCheckout.cfg](../../examples/ios/IosTouchCheckout.cfg),
@@ -129,8 +132,12 @@ python3 <PLUGIN_ROOT>/scripts/check_env.py --platform ios
 
 ---
 
-## 3. iOS Flake Prevention & Diagnosis
+## 3. Full-Stack E2E, Visual Proof, Flake Prevention & Convergence
 
+- **Risk Tiers & `VERIFICATION.md`:** Select **`Quick` / `Standard` / `Deep`** from repo-local `VERIFICATION.md` before building new TLA+ specs (see [everystate-ephyra](../everystate-ephyra/SKILL.md)).
+- **Tier 2.5 Full-Stack & Visual E2E:** Pass `--upstream` to `fault_proxy.py` to test against a real local backend/DB while still holding payment/sync endpoints deterministically; inspect `XCTAttachment` Simulator screenshots (including `AX5` Dynamic Type and landscape layouts) against design guidelines (see [e2e-and-security-testing.md](../../references/e2e-and-security-testing.md)).
+- **Security Layer (`Deep` mode):** Verify Keychain access-while-locked, Universal Link parameter validation, and logout/re-login account isolation.
+- **Fresh-Context Audit & Convergence:** Invoke `verification-auditor` in `Deep` mode, cap fix cycles at 3 (fix whole `@MainActor`/gesture bug classes), archive confirmed bugs under `traces/incidents/`, and run `run_verification_gate.py --incidents-dir ... --pr-summary ...`.
 - **Zero `sleep()` in Tier 1:** Use virtual clock + explicit async delivery ops so `EPHYRA_REPLAY` is 100% deterministic.
 - **Tier 2 deliberate races vs. settled steps:** Emit double-taps back-to-back without waiting, then wait on an accessibility predicate or deterministic `fault_proxy.py` release before asserting post-transition invariants.
 - **Tier 1 PASS + Tier 2 `conform` exit `20`:** Confirmed SwiftUI/UIKit view-layer bug (missing `.disabled()`, swipe-back bypassing guard, or duplicate `onAppear` trigger).

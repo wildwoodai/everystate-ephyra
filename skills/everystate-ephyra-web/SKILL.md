@@ -14,10 +14,13 @@ backed by the core closed-loop workflow in [everystate-ephyra](../everystate-eph
 
 ## Shared References & Web Examples (Load On Demand)
 
-- **Core engine & gates:**
+- **Core engine, E2E, security & repo contract:**
   [everystate-reference.md](../../references/everystate-reference.md),
   [ephyra-reference.md](../../references/ephyra-reference.md),
-  [integration-patterns.md](../../references/integration-patterns.md)
+  [integration-patterns.md](../../references/integration-patterns.md),
+  [e2e-and-security-testing.md](../../references/e2e-and-security-testing.md),
+  [VERIFICATION.md template](../../templates/VERIFICATION.md),
+  [verification-auditor agent](../../agents/verification-auditor.md)
 - **Web Worked Examples:**
   [WebCartSync.tla](../../examples/web/WebCartSync.tla),
   [WebCartSync.cfg](../../examples/web/WebCartSync.cfg),
@@ -33,13 +36,14 @@ backed by the core closed-loop workflow in [everystate-ephyra](../everystate-eph
 
 ---
 
-## Step 0: Web Preflight
+## Step 0: Web Preflight & Risk Tier
 
 ```sh
 python3 <PLUGIN_ROOT>/scripts/check_env.py --platform web
 ```
 
-Web repos already have Node/Bun, so **always default to the persistent WASM `conform_worker.mjs` (~2 ms/call in Bun, ~10 ms/call in Node)** for high-throughput Tier 1 conformance checking.
+1. Read repo-local `VERIFICATION.md` (if present) and pick **`Quick` / `Standard` / `Deep`** risk mode (see [everystate-ephyra](../everystate-ephyra/SKILL.md)).
+2. Web repos already have Node/Bun, so **always default to the persistent WASM `conform_worker.mjs` (~2 ms/call in Bun, ~10 ms/call in Node)** for high-throughput Tier 1 conformance checking.
 
 ---
 
@@ -106,9 +110,11 @@ Audit these seven web-specific bug classes first:
 
 ---
 
-## 3. Web-Specific Modeling & Verification Rules
+## 3. Full-Stack E2E, Visual Proof, Security & Convergence Rules
 
+- **Tier 2.5 Full-Stack & Visual E2E:** Run `fault_proxy.py --upstream http://127.0.0.1:<api_port>` against your real local backend/DB to test full-stack user journeys while still deterministically holding racy endpoints; inspect `playwright_script_runner.spec.ts` screenshots against design guidelines (see [e2e-and-security-testing.md](../../references/e2e-and-security-testing.md)).
 - **Use PlusCal (`everystate pcal`)** for multi-`await` async pipelines (auth refresh locks, optimistic mutation + retry queues) and raw TLA+ for multi-tab/router event machines.
 - **Model `localStorage`/`IndexedDB` separately from in-memory React/store state** so `ReloadTab` wipes volatile RAM and exposes hydration/restoration bugs.
-- **Run all 4 mandatory gates** via `run_verification_gate.py` (valid spec + broken `.cfg`, `ephyra check`, negative trace `--expect-mismatch`, `--min-observations`, `--fail-on-notes`, and `--require-actions-from-spec`).
+- **Security Layer (`Deep` mode):** Model auth/session revocation and cross-tab account switching (`Login(A) -> Logout -> Login(B)` zero-leak invariant), paired with `cookie-debugging`.
+- **Fresh-Context Audit, Incidents & 4 Gates:** Invoke `verification-auditor` in `Deep` mode, cap fix cycles at 3 (fix whole bug classes, tag `Pre-existing` separately), archive real bugs under `traces/incidents/`, and run `run_verification_gate.py --incidents-dir ... --pr-summary ...`.
 - If Tier 1 passes but Tier 2 Playwright trace fails `everystate conform` (exit `20`), you have confirmed a **real DOM/React/browser-binding bug** (e.g., missing `disabled` attribute, missing `AbortController` hookup, or hydration race).

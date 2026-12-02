@@ -1,29 +1,21 @@
 #!/usr/bin/env python3
-r"""Unified 4-Gate Verification Runner for everystate + Ephyra.
+r"""Unified 4-Gate + Incident-Corpus Verification Runner for everystate + Ephyra.
 
 Gates enforced:
-  1. everystate model checks (valid specs -> exit 0) + optional PlusCal checksum check (`--pcal-check`)
+  1. everystate model checks (valid specs -> exit 0) + optional PlusCal checksum (`--pcal-check`)
   2. everystate "See it fail" mutation checks (broken .cfg -> exit 10/11/12/13)
   3. everystate conform trace checks:
-     - Valid traces -> exit 0, optional `--min-observations N`, optional `--fail-on-notes`
+     - Valid traces -> exit 0, `--min-observations N`, `--fail-on-notes`
      - Negative traces (`--expect-mismatch`, "See conform fail" gate) -> exit 20/12/13
-     - Action coverage gate (`--require-action ACTION` or `--require-actions-from-spec SPEC`)
+     - Permanent Incident Eval Corpus (`--incidents-dir`) -> every archived incident *.jsonl MUST fail conform (exit 20/12/13)
+     - Action coverage gate (`--require-action` / `--require-actions-from-spec`)
   4. Ephyra generator verification (`ephyra check` -> exit 0) and optional test run (`--run-ephyra-tests`)
+
+Also supports `--pr-summary PATH` to generate a paste-ready PR Verification Proof Markdown block
+(Risk Tier, Gate Results, Incident Corpus Score, Commands, Explicit Blind Spots, and Rollback Plan).
 
 Cross-platform (macOS, Linux, Windows). Zero external dependencies (Python 3 stdlib only).
 Uses `SPEC=PATH` (or `SPEC::PATH`) for explicit spec pairing so Windows `C:\...` drive paths never break!
-
-Example:
-  python3 run_verification_gate.py \
-    --spec formal/SpecOracle.tla \
-    --broken-cfg formal/SpecOracleBroken.cfg \
-    --trace traces/valid.jsonl \
-    --expect-mismatch traces/broken.jsonl \
-    --min-observations 3 \
-    --fail-on-notes \
-    --ephyra-dir tests/ephyra-harness \
-    --run-ephyra-tests \
-    --json-out .ephyra/gate-summary.json
 """
 
 from __future__ import annotations
@@ -108,21 +100,19 @@ def split_spec_pair(raw: str, default_spec: str | None) -> tuple[str, str]:
         if sep in raw:
             spec, target = raw.split(sep, 1)
             return spec.strip(), target.strip()
-    # Backwards-compatible fallback for POSIX `SPEC.tla:TARGET` (ignore drive letter index 1 like `C:\...`)
     if ":" in raw and not Path(raw).exists():
         colon_idx = raw.find(":")
         if colon_idx > 1:
             return raw[:colon_idx].strip(), raw[colon_idx + 1 :].strip()
     if default_spec is None:
         raise ValueError(
-            f"Ambiguous spec for `{raw}` because {('multiple' if default_spec is None else 'no')} --spec flags were passed. "
+            f"Ambiguous spec for `{raw}` because no single default --spec was provided. "
             f"Use `SPEC.tla={raw}` or `SPEC.tla::{raw}`."
         )
     return default_spec, raw
 
 
 def collect_trace_actions(trace_path: Path) -> set[str]:
-    """Read a JSONL or JSON-array trace file and return all non-null observed `action` names."""
     actions: set[str] = set()
     try:
         raw = trace_path.read_text(encoding="utf-8").strip()
@@ -154,12 +144,14 @@ def collect_trace_actions(trace_path: Path) -> set[str]:
 
 
 def extract_next_actions_from_tla(spec_path: Path) -> list[str]:
-    """Best-effort extraction of top-level disjunct action names in `Next == A \\/ B \\/ ...`."""
     text = spec_path.read_text(encoding="utf-8")
-    # Remove single-line \* comments and block (* ... *) comments
     text = re.sub(r"\(\*.*?\*\)", "", text, flags=re.DOTALL)
     text = re.sub(r"\\\*[^\n]*", "", text)
-    m = re.search(r"^\s*Next\s*==\s*(.+?)(?=\n\s*[A-Za-z_][A-Za-z0-9_]*\s*(?:\([^)]*\))?\s*==|\n====|\Z)", text, flags=re.MULTILINE | re.DOTALL)
+    m = re.search(
+        r"^\s*Next\s*==\s*(.+?)(?=\n\s*[A-Za-z_][A-Za-z0-9_]*\s*(?:\([^)]*\))?\s*==|\n====|\Z)",
+        text,
+        flags=re.MULTILINE | re.DOTALL,
+    )
     if not m:
         return []
     body = m.group(1)
@@ -168,7 +160,6 @@ def extract_next_actions_from_tla(spec_path: Path) -> list[str]:
         cleaned = part.strip()
         if not cleaned:
             continue
-        # Handle `\E x \in S : Action(x)` or plain `Action` / `Action(x)`
         if ":" in cleaned:
             cleaned = cleaned.split(":", 1)[1].strip()
         name_match = re.match(r"^([A-Za-z_][A-Za-z0-9_]*)", cleaned)
@@ -179,9 +170,52 @@ def extract_next_actions_from_tla(spec_path: Path) -> list[str]:
     return actions
 
 
+def render_pr_summary(
+    summary: dict[str, Any],
+    risk_tier: str,
+    blind_spots: list[str],
+    rollback_plan: str | None,
+) -> str:
+    passed = summary["total"] - summary["failed"]
+    verdict = "PASSED" if summary["passed"] else "FAILED"
+    lines = [
+        f"## Verification Proof — **{verdict}** (`{passed}/{summary['total']}` gates)",
+        "",
+        f"- **Risk Tier:** `{risk_tier}`",
+    ]
+    incident_checks = [c for c in summary["checks"] if c["kind"] == "incident-eval"]
+    if incident_checks:
+        inc_ok = sum(1 for c in incident_checks if c["passed"])
+        lines.append(f"- **Incident Eval Corpus:** `{inc_ok}/{len(incident_checks)}` past incidents caught")
+    lines.extend([
+        "",
+        "| Gate | Target | Status | Time | Detail |",
+        "|---|---|---|---:|---|",
+    ])
+    for c in summary["checks"]:
+        badge = "PASS" if c["passed"] else "**FAIL**"
+        target_name = Path(c["target"].split(" (", 1)[0]).name if "/" in c["target"] or "\\" in c["target"] else c["target"]
+        lines.append(f"| `{c['kind']}` | `{target_name}` | {badge} | {c['elapsed_sec']:.2f}s | {c['detail']} |")
+
+    lines.extend(["", "### What Automated Checks Could Still Miss"])
+    if blind_spots:
+        for item in blind_spots:
+            lines.append(f"- {item}")
+    else:
+        lines.append("- *(Fill in explicit residual risks: model constant bounds, mocked integrations, or untested OS/device matrices.)*")
+
+    lines.extend(["", "### Rollback & Feature Flag Plan"])
+    if rollback_plan:
+        lines.append(f"- {rollback_plan}")
+    else:
+        lines.append("- *(Document feature flag kill-switch or exact revert commit/command.)*")
+
+    return "\n".join(lines) + "\n"
+
+
 def main() -> int:
     ensure_common_tool_paths()
-    ap = argparse.ArgumentParser(description="Unified 4-gate everystate + Ephyra verification runner")
+    ap = argparse.ArgumentParser(description="Unified 4-gate + incident-eval everystate + Ephyra verification runner")
     ap.add_argument("--everystate-cmd", default=None, help="Override everystate command (default: auto-detect)")
     ap.add_argument("--workers", default="auto", help="everystate -workers value (default: auto)")
     ap.add_argument("--spec", action="append", default=[], help="Valid TLA+ spec path (repeatable; expects exit 0)")
@@ -210,6 +244,12 @@ def main() -> int:
         default=[],
         help="Negative JSONL trace expected NOT to conform ('See conform fail' gate; expects exit 20/12/13)",
     )
+    ap.add_argument(
+        "--incidents-dir",
+        action="append",
+        default=[],
+        help="Directory of archived incident *.jsonl traces (DIR or SPEC.tla=DIR) that MUST fail conform (exit 20/12/13)",
+    )
     ap.add_argument("--hidden", type=int, default=0, help="everystate conform -hidden N (default: 0)")
     ap.add_argument("--stutter", action="store_true", help="Pass -stutter to everystate conform")
     ap.add_argument("--noconstraints", action="store_true", help="Pass -noconstraints to everystate conform")
@@ -224,11 +264,21 @@ def main() -> int:
     ap.add_argument("--run-ephyra-tests", action="store_true", help="Also run `ephyra test` (or `cargo test`)")
     ap.add_argument("--ephyra-no-instrument", action="store_true", help="Pass --no-instrument to ephyra CLI")
     ap.add_argument("--json-out", default=None, help="Write full JSON gate report to this path")
+    ap.add_argument("--pr-summary", default=None, help="Write paste-ready Markdown PR Verification Proof to this path (or '-' for stdout)")
+    ap.add_argument("--risk-tier", choices=["quick", "standard", "deep"], default="standard", help="Risk tier label for PR summary")
+    ap.add_argument("--blind-spot", action="append", default=[], help="Explicit residual risk to include in PR summary (repeatable)")
+    ap.add_argument("--rollback", default=None, help="Rollback / feature-flag note for PR summary")
     args = ap.parse_args()
 
     default_spec = args.spec[0] if len(args.spec) == 1 else None
     needs_everystate = bool(
-        args.spec or args.pcal_check or args.broken_cfg or args.trace or args.traces_dir or args.expect_mismatch
+        args.spec
+        or args.pcal_check
+        or args.broken_cfg
+        or args.trace
+        or args.traces_dir
+        or args.expect_mismatch
+        or args.incidents_dir
     )
     ev_cmd: list[str] = []
     if needs_everystate:
@@ -267,6 +317,25 @@ def main() -> int:
         if output_tail:
             entry["output_tail"] = output_tail
         checks.append(entry)
+
+    def run_negative_conform(kind: str, spec: str, trace_path: str) -> None:
+        cmd = [*ev_cmd, "conform", "-json", "-limit", str(args.limit), "-trace", trace_path]
+        if args.hidden > 0:
+            cmd.extend(["-hidden", str(args.hidden)])
+        if args.stutter:
+            cmd.append("-stutter")
+        if args.noconstraints:
+            cmd.append("-noconstraints")
+        cmd.append(spec)
+        code, out, err, elapsed = run_cmd(cmd)
+        parsed = parse_last_json(out)
+        passed = code in (12, 13, 20)
+        detail = (
+            f"caught {parsed.get('status')}"
+            if (passed and parsed)
+            else f"EXPECTED MISMATCH (20/12/13) but got exit {code}"
+        )
+        record(kind, trace_path, passed, code, elapsed, detail, parsed, "" if passed else tail_output(out, err))
 
     # 1a. Optional PlusCal checksum gate
     for pcal_spec in args.pcal_check:
@@ -341,7 +410,6 @@ def main() -> int:
         if base_ok and args.min_observations > 0 and matched < args.min_observations:
             fail_reasons.append(f"matched {matched} < --min-observations {args.min_observations} (vacuous trace?)")
         if base_ok and args.fail_on_notes and notes:
-            # Ignore informational notes solely about skipped temporal liveness formulas
             non_liveness_notes = [n for n in notes if "temporal" not in str(n).lower() and "liveness" not in str(n).lower()]
             if non_liveness_notes:
                 fail_reasons.append(f"conform emitted ambiguity notes: {non_liveness_notes}")
@@ -367,25 +435,18 @@ def main() -> int:
     # 3b. Negative traces ("See conform fail" Gate 3)
     for item in args.expect_mismatch:
         spec, trace_path = split_spec_pair(item, default_spec)
-        cmd = [*ev_cmd, "conform", "-json", "-limit", str(args.limit), "-trace", trace_path]
-        if args.hidden > 0:
-            cmd.extend(["-hidden", str(args.hidden)])
-        if args.stutter:
-            cmd.append("-stutter")
-        if args.noconstraints:
-            cmd.append("-noconstraints")
-        cmd.append(spec)
-        code, out, err, elapsed = run_cmd(cmd)
-        parsed = parse_last_json(out)
-        passed = code in (12, 13, 20)
-        detail = (
-            f"caught {parsed.get('status')}"
-            if (passed and parsed)
-            else f"EXPECTED MISMATCH (20/12/13) but got exit {code}"
-        )
-        record("everystate-neg-trace", trace_path, passed, code, elapsed, detail, parsed, "" if passed else tail_output(out, err))
+        run_negative_conform("everystate-neg-trace", spec, trace_path)
 
-    # 3c. Action-coverage gate (Gate 4a: prevent dead actions)
+    # 3c. Permanent Incident Eval Corpus (--incidents-dir)
+    for dir_item in args.incidents_dir:
+        spec, dir_path = split_spec_pair(dir_item, default_spec)
+        inc_files = sorted(Path(dir_path).glob("*.jsonl"))
+        if not inc_files:
+            record("incident-eval-dir", dir_path, False, 2, 0.0, f"no *.jsonl incident traces found in {dir_path}")
+        for inc_file in inc_files:
+            run_negative_conform("incident-eval", spec, str(inc_file))
+
+    # 3d. Action-coverage gate (Gate 4a: prevent dead actions)
     if args.require_action:
         missing = sorted(set(args.require_action) - all_observed_actions)
         passed = not missing
@@ -446,11 +507,12 @@ def main() -> int:
             record("ephyra-test", str(ephyra_dir), passed, code, elapsed, detail, None, "" if passed else tail_output(out, err))
 
     if not checks:
-        print("No checks specified. Pass --spec, --broken-cfg, --trace, --traces-dir, --expect-mismatch, or --ephyra-dir.", file=sys.stderr)
+        print("No checks specified. Pass --spec, --broken-cfg, --trace, --traces-dir, --expect-mismatch, --incidents-dir, or --ephyra-dir.", file=sys.stderr)
         return 2
 
     summary = {
         "passed": all_passed,
+        "risk_tier": args.risk_tier,
         "total": len(checks),
         "failed": sum(1 for c in checks if not c["passed"]),
         "checks": checks,
@@ -461,6 +523,16 @@ def main() -> int:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         out_path.write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
         print(f"Summary JSON written -> {out_path}")
+
+    if args.pr_summary:
+        md = render_pr_summary(summary, args.risk_tier, args.blind_spot, args.rollback)
+        if args.pr_summary == "-":
+            print("\n" + md)
+        else:
+            pr_path = Path(args.pr_summary)
+            pr_path.parent.mkdir(parents=True, exist_ok=True)
+            pr_path.write_text(md, encoding="utf-8")
+            print(f"PR Verification Proof Markdown written -> {pr_path}")
 
     print(f"\nGate verdict: {'PASSED' if all_passed else 'FAILED'} ({summary['total'] - summary['failed']}/{summary['total']} checks passed)")
     return 0 if all_passed else 1

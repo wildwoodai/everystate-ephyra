@@ -1,10 +1,11 @@
 # everystate + Ephyra Verification Plugin for Antigravity
 
-> **Built on the shoulders of two awesome open-source MIT projects:**
-> - **[everystate](https://github.com/mattzcarey/everystate)** by [@mattzcarey](https://github.com/mattzcarey) — lightning-fast, Java-free TLA+ model checker & trace conformance engine in Rust.
-> - **[Ephyra](https://github.com/datadog-labs/ephyra)** by [Datadog Labs](https://github.com/datadog-labs) — agentic Rust property-based testing framework with verifiable generators, shrinkers, coverage hill-climbing, and causality analysis.
+> **Credits & Inspirations — built on the work of:**
+> - **[everystate](https://github.com/mattzcarey/everystate)** by [@mattzcarey](https://github.com/mattzcarey) (MIT License) — lightning-fast, Java-free TLA+ model checker & trace conformance engine in Rust.
+> - **[Ephyra](https://github.com/datadog-labs/ephyra)** by [Datadog Labs](https://github.com/datadog-labs) (MIT License) — agentic Rust property-based testing framework with verifiable generators, shrinkers, coverage hill-climbing, and causality analysis.
+> - **[Addy Osmani](https://x.com/addyosmani)** — workflow design (`Quick`/`Standard`/`Deep` risk-scaled verification, fresh-context adversarial auditing, 3-cycle convergence guardrails, incident-driven eval corpora, `VERIFICATION.md`, security layer, visual E2E proof, and state-machine explainers) directly inspired by his article **[How the Claude Code team does code review](https://x.com/addyosmani/status/2114604912520921136)** (adapted from Anthropic's *[Solving code review at Anthropic](https://claude.dev/blog/solving-code-review-at-anthropic/)*).
 >
-> *All credit for the underlying formal verification and property-based testing engines belongs to their creators and contributors. This repository (`wildwoodai/everystate-ephyra`) is an independent community Antigravity plugin packaging workflows, scripts, references, and platform templates around both tools.*
+> *All credit for the underlying engines and verification methodology belongs to their respective creators and contributors. This repository (`wildwoodai/everystate-ephyra`) is an independent community Antigravity plugin packaging skills, a read-only auditor agent, scripts, templates, and platform examples around those ideas.*
 
 ---
 
@@ -17,7 +18,7 @@ Ordinary unit tests only check the handful of scenarios you explicitly remember 
 - Pressing **`Cmd+S` or `Cmd+W`** on macOS while a save sheet is open closes a window mid-write, or an iCloud/external edit gets blindly clobbered.
 - **Windows Defender or Search Indexer** locks a file during autosave (`ERROR_SHARING_VIOLATION`) and corrupts a user's document.
 
-This plugin teaches your Antigravity AI agent a disciplined, end-to-end workflow to **find, reproduce, shrink, and prove out those exact bugs automatically** — across backend services, web apps, iOS apps, macOS desktop apps, and Windows desktop apps.
+This plugin teaches your Antigravity AI agent a risk-scaled, layered workflow to **find, reproduce, shrink, audit, and prove out those exact bugs automatically** — across backend services, web apps, iOS apps, macOS desktop apps, and Windows desktop apps.
 
 ---
 
@@ -27,45 +28,50 @@ Most testing setups suffer from one of two blind spots:
 - **Formal models (TLA+)** find subtle concurrency and design bugs exhaustively, *but they only test a model — not your real code.*
 - **Property-based testing / fuzzing** hammers your real code with thousands of inputs, *but without a precise stateful oracle it often misses subtle protocol/state-machine bugs or doesn't know what "correct" looks like across async steps.*
 
-Combining **everystate** and **Ephyra** closes both blind spots at once:
+Combining **everystate**, **Ephyra**, and **layered adversarial verification** closes those gaps:
 
 | What You Need | How This Plugin Helps |
 |---|---|
-| **Catch design bugs before shipping** | **everystate** exhaustively checks *every reachable interleaving* of your state machine in milliseconds (no Java required) — catching race conditions, deadlocks, and stuck spinners that random tests miss. |
-| **Catch real-code & edge-case bugs** | **Ephyra** throws thousands of valid-by-construction interaction sequences and edge-case payloads at your *real code*, uses code coverage to hunt down untested error branches, and automatically **shrinks** every failure down to the smallest 3–5 step reproducer. |
-| **Prevent model-vs-code drift** | **`everystate conform`** reads the trace emitted by your real running app and checks every single step against your verified TLA+ design — catching the exact moment real code diverges from the spec. |
-| **No fake-green tests** | Enforces **4 built-in verification gates** (broken-mutation "see it fail" check, `ephyra check` generator verification, negative-trace "see `conform` fail" check, and full action coverage) so you never get fooled by a vacuous spec or a broken test harness. |
-| **Zero-flake real UI replay** | Includes a deterministic localhost **fault-injection proxy** (`scripts/fault_proxy.py`) so Playwright, `XCUITest`, and `FlaUI` can replay exact out-of-order network responses and crashes on the real UI without flaky `sleep()` hacks. |
+| **Right-sized rigor (`Quick` / `Standard` / `Deep`)** | Scales verification by **change risk** (via repo-local `VERIFICATION.md`): fast regression + screenshot smoke on low-risk copy tweaks; full TLA+ + Ephyra + security + fresh-context audit on billing, auth, sync, file locks, and concurrency. |
+| **Catch design bugs before shipping** | **everystate** exhaustively checks *every reachable interleaving* of your state machine in milliseconds (no Java required) — catching race conditions, deadlocks, and stuck spinners before random tests ever run. |
+| **Catch real-code & edge-case bugs** | **Ephyra** throws thousands of valid-by-construction interaction sequences and edge-case payloads at your *real code*, uses code coverage to hunt down untested branches, and **shrinks** every failure down to the smallest 3–5 step reproducer. |
+| **Prevent model-vs-code drift** | **`everystate conform`** checks the trace emitted by your real running app step-by-step against your verified TLA+ blueprint — catching the exact step where implementation diverges from design. |
+| **No fake-green tests & no endless loops** | Enforces **4 verification gates** + a permanent **incident eval corpus (`--incidents-dir`)**, delegates to a **fresh-context read-only `verification-auditor` subagent** to kill confirmation bias, and caps fix loops at **3 cycles** so agents converge instead of spiraling. |
+| **Zero-flake real UI & Full-Stack E2E** | Replays shrunk sequences on real UIs (Playwright, `XCUITest`, `FlaUI`), supports proxying to real local backends (`fault_proxy.py --upstream`), captures **visual screenshots** for design checks, and outputs a paste-ready **PR Verification Proof (`--pr-summary`)**. |
 
 ---
 
-## How It Works (4 Simple Steps)
+## How It Works (5 Simple Steps)
 
 ```text
- 1. List Promises      2. Model-Check Design       3. Fuzz Real Code (Tier 1)      4. Replay Real UI (Tier 2)
- (never double-charge, ──► everystate checks all ──► Ephyra runs 1,000s of ops   ──► Playwright / XCUITest /
-  never lose edits,        possible interleavings    against real code + checks      FlaUI replays shrunk bugs
-  never wedge UI)          + broken-guard check      traces via everystate conform   with deterministic faults
+ 1. Risk & Promises     2. Model-Check Design     3. Fuzz Real Code (Tier 1)     4. Real UI / E2E (Tier 2+)     5. Independent Audit
+ Read VERIFICATION.md ─► everystate checks all  ─► Ephyra runs 1,000s of ops   ─► Playwright / XCUITest / FlaUI ─► verification-auditor
+ & pick Quick/Std/Deep   interleavings + broken    + checks real traces with      + fault_proxy (--upstream)       (fresh context) +
+                         guard mutation gate       everystate conform + coverage  + visual screenshots             --pr-summary proof
 ```
 
-1. **Define what "correct" means first:** The agent reads your code and docs to build a concise **Promise Inventory** of the highest-risk flows (payments, sync, navigation, saving, auth, crash recovery).
-2. **Verify the design (`everystate`):** Writes a small, fast TLA+ (or PlusCal) blueprint of the interleavable steps, checks safety & liveness exhaustively, and proves the checks actually work by flipping a guard in a broken `.cfg` and watching it fail.
-3. **Hammer the real implementation (`Ephyra` + `everystate conform`):** Drives your real code at high speed in a deterministic headless harness (Tier 1), verifies every trace against the TLA+ model, uses coverage feedback to reach deep error paths, and shrinks any bug down to a minimal replayable sequence.
-4. **Verify the real UI & OS behavior (Tier 2):** Replays counterexamples and shrunk bug sequences on the real browser, iOS Simulator, macOS window, or Windows desktop app — checking real gestures, menus, shortcuts, multi-tab sync, file locks, accessibility, and crash recovery.
+1. **Classify risk & load `VERIFICATION.md`:** Pick `Quick`, `Standard`, or `Deep` based on the change's blast radius and list the app's non-negotiable promises (including security boundaries in `Deep` mode).
+2. **Verify the design (`everystate`):** Model interleavable steps in TLA+ or PlusCal, prove safety & liveness exhaustively, and prove invariants aren't vacuous with a broken `.cfg` mutation gate.
+3. **Hammer the real implementation (`Ephyra` + `everystate conform`):** Drive real code at thousands of traces/min in a deterministic headless harness (Tier 1), check every trace against the model, climb code coverage, and shrink bugs to minimal sequences.
+4. **Verify real UI, visual layout & full-stack E2E (Tier 2 & Tier 2.5):** Replay counterexamples on the real browser, iOS Simulator, macOS app, or Windows app with deterministic network fault injection (`fault_proxy.py`, optionally forwarding `--upstream` to a real local backend/DB) and automatic screenshot capture.
+5. **Fresh-context audit, incident archive & runnable PR proof:** Have the read-only **`verification-auditor`** subagent audit model-to-code fidelity, observer coverage, and security invariants in a fresh context; archive every caught bug under `traces/incidents/`; output `--pr-summary` with explicit blind spots and rollback plan (plus an optional Mermaid state-machine explainer for teammates).
+
+### Does This Do End-to-End (E2E) Testing?
+- **Yes for targeted state-machine & UI E2E (Tier 2):** Every platform skill launches the real compiled app in Playwright, iOS `XCUITest`, macOS `XCUITest`, or Windows `FlaUI` UIA3 with real clicks, gestures, shortcuts, multi-tab sync, file locks, and process kills.
+- **Yes for full-stack & visual E2E (Tier 2.5):** Point `fault_proxy.py --upstream` at your real local backend/DB to test full UI → API → DB flows while still deterministically holding racy endpoints, inspect key-state screenshots against design guidelines, and run a release-build startup smoke check (see [references/e2e-and-security-testing.md](./references/e2e-and-security-testing.md)).
 
 ---
 
-## Included Skills (5)
+## Included Skills (5) & Agent (1)
 
-Instead of one bloated prompt, the plugin splits cleanly into a lean core plus four platform-tailored skills so the agent loads only the exact tooling and bug playbooks your app needs:
-
-| Skill | Target Platform | Tier 1 (Fast Headless Core) | Tier 2 (Real UI Replay) |
+| Component | Target | Tier 1 (Fast Headless Core) | Tier 2 / 2.5 (Real UI, Visual & Full-Stack E2E) |
 |---|---|---|---|
-| `everystate-ephyra` | Backend services, libraries, parsers, protocols, CLIs, polyglot systems (+ UI router) | Rust direct or polyglot stdio worker (`llvm-cov`) | Subprocess / localhost service harness |
-| `everystate-ephyra-web` | Web apps, SPAs, PWAs (React, Next.js, Vue, Svelte) | Persistent Bun/Node worker + V8 coverage + WASM `conform` (~2–10 ms/call) | Multi-tab Playwright + `fault_proxy.py` + Chrome DevTools MCP |
-| `everystate-ephyra-ios` | Touch-first iOS & iPadOS apps (SwiftUI, UIKit) | Persistent SwiftPM worker + `llvm-cov` | `XCUITest` Simulator + `simctl` + `AX5` + MTC/ASan/TSan |
-| `everystate-ephyra-macos` | macOS desktop apps (AppKit, SwiftUI macOS, Catalyst, macOS Electron/Tauri) | Persistent SwiftPM / Rust worker + `llvm-cov` | macOS `XCUITest` + `NSAccessibility` + menu/`Cmd` shortcuts + `NSDocument` |
-| `everystate-ephyra-windows` | Windows desktop apps (WinUI 3, WPF, WinForms, Win32/C++, Windows Electron/Tauri) | Persistent `.NET` / C++ ASan / Rust worker + `coverlet` | Windows UI Automation (`FlaUI` UIA3) + Win32 file-lock injection + AppVerifier |
+| `everystate-ephyra` *(skill)* | Backend services, libraries, parsers, protocols, CLIs (+ UI router) | Rust direct or polyglot stdio worker (`llvm-cov`) | Subprocess / localhost service harness |
+| `everystate-ephyra-web` *(skill)* | Web apps, SPAs, PWAs (React, Next.js, Vue, Svelte) | Persistent Bun/Node worker + V8 coverage + WASM `conform` (~2–10 ms/call) | Multi-tab Playwright + `fault_proxy.py` + screenshots + Chrome DevTools MCP |
+| `everystate-ephyra-ios` *(skill)* | Touch-first iOS & iPadOS apps (SwiftUI, UIKit) | Persistent SwiftPM worker + `llvm-cov` | `XCUITest` Simulator + `simctl` + `AX5` screenshots + MTC/ASan/TSan |
+| `everystate-ephyra-macos` *(skill)* | macOS desktop apps (AppKit, SwiftUI macOS, Catalyst, macOS Electron/Tauri) | Persistent SwiftPM / Rust worker + `llvm-cov` | macOS `XCUITest` + `NSAccessibility` + menu/`Cmd` shortcuts + `NSDocument` + screenshots |
+| `everystate-ephyra-windows` *(skill)* | Windows desktop apps (WinUI 3, WPF, WinForms, Win32/C++, Windows Electron/Tauri) | Persistent `.NET` / C++ ASan / Rust worker + `coverlet` | Windows UI Automation (`FlaUI` UIA3) + Win32 file locks + DPI screenshots + AppVerifier |
+| `verification-auditor` *(agent)* | Independent fresh-context read-only auditor | Verifies TLA+ `file:line` fidelity, `ConformObserver` completeness, generator honesty, and security invariants (no nitpicking) | Outputs exact counts (`Blocking` / `Important` / `Pre-existing`) and residual blind spots |
 
 ---
 
@@ -82,15 +88,15 @@ git clone https://github.com/wildwoodai/everystate-ephyra ~/.gemini/config/plugi
 ```
 
 ### Option 3: Team Project Auto-Load
-Copy or add this repo as a git submodule at `<your-project>/.agents/plugins/everystate-ephyra/` so every teammate gets all 5 skills automatically when opening the project in Antigravity.
+Copy or add this repo as a git submodule at `<your-project>/.agents/plugins/everystate-ephyra/` (and optionally copy [templates/VERIFICATION.md](./templates/VERIFICATION.md) to your repo root) so every teammate gets all 5 skills and the `verification-auditor` agent automatically.
 
-Once installed, invoke any skill naturally in chat or explicitly via slash commands (`/everystate-ephyra`, `/everystate-ephyra-web`, `/everystate-ephyra-ios`, `/everystate-ephyra-macos`, `/everystate-ephyra-windows`).
+Invoke any skill naturally in chat or explicitly via slash commands (`/everystate-ephyra`, `/everystate-ephyra-web`, `/everystate-ephyra-ios`, `/everystate-ephyra-macos`, `/everystate-ephyra-windows`).
 
 ---
 
 ## Prerequisites
 
-Run the cross-platform preflight checker to see what is installed for your platform:
+Run the cross-platform preflight checker to inspect what is installed for your platform:
 ```bash
 python3 scripts/check_env.py --platform all
 ```
@@ -110,16 +116,16 @@ python3 scripts/check_env.py --platform all
 | Script | Purpose |
 |---|---|
 | `scripts/check_env.py` | Cross-platform preflight check (`--platform core\|web\|ios\|macos\|windows\|all`). |
-| `scripts/run_verification_gate.py` | Enforces all **4 mandatory gates**: (1) valid spec + broken `.cfg` mutation + PlusCal checksum (`--pcal-check`), (2) `ephyra check`, (3) negative trace (`--expect-mismatch`), (4) non-vacuous `--min-observations`, `--fail-on-notes`, and full `--require-actions-from-spec` coverage. Uses Windows-safe `SPEC=PATH` pairing. |
+| `scripts/run_verification_gate.py` | Enforces all **4 mandatory gates** + **permanent incident eval corpus (`--incidents-dir`)** + paste-ready **PR Verification Proof (`--pr-summary`)**. Supports PlusCal checksum (`--pcal-check`), `--min-observations`, `--fail-on-notes`, `--require-actions-from-spec`, and Windows-safe `SPEC=PATH` pairing. |
 | `scripts/trace_to_seed.py` | Converts `everystate -json` counterexamples into a canonical `schemaVersion: 1` replay script JSON consumed by Playwright, XCUITest, and FlaUI, plus Rust/Swift/TypeScript/C# seed snippets. |
 | `scripts/conform_worker.mjs` | Persistent Bun/Node WASM `everystate conform` worker (~2 ms/call in Bun, ~10 ms/call in Node, fresh isolated WASM instance per call). |
-| `scripts/fault_proxy.py` | Zero-dependency deterministic localhost HTTP fault-injection proxy (`/__fault/hold`, `release`, `release-next`, `fail`, `reset`) for zero-flake Tier 2 out-of-order network replay. |
+| `scripts/fault_proxy.py` | Zero-dependency deterministic localhost HTTP fault-injection proxy (`/__fault/hold`, `release`, `release-next`, `fail`, `reset`) with optional `--upstream` forwarding for full-stack Tier 2.5 E2E replay. |
 
 ---
 
 ## Quick Verification Smoke Test
 
-Run the unified gate against all 5 bundled platform TLA+ specs, 7 broken mutation configs, and valid/negative conformance traces:
+Run the unified gate against all 5 bundled platform TLA+ specs, 7 broken mutation configs, valid/negative conformance traces, and the sample incident eval corpus:
 
 ```bash
 python3 scripts/run_verification_gate.py \
@@ -127,6 +133,7 @@ python3 scripts/run_verification_gate.py \
   --broken-cfg examples/core/SpecOracle.tla=examples/core/SpecOracleBroken.cfg \
   --trace examples/core/SpecOracle.tla=examples/core/valid_trace.jsonl \
   --expect-mismatch examples/core/SpecOracle.tla=examples/core/negative_trace.jsonl \
+  --incidents-dir examples/core/SpecOracle.tla=examples/core/incidents \
   --require-actions-from-spec examples/core/SpecOracle.tla \
   --fail-on-notes \
   --spec examples/web/WebCartSync.tla \
@@ -138,7 +145,9 @@ python3 scripts/run_verification_gate.py \
   --spec examples/macos/MacDocumentSave.tla \
   --broken-cfg examples/macos/MacDocumentSave.tla=examples/macos/MacDocumentSaveBroken.cfg \
   --spec examples/windows/WinDocumentSave.tla \
-  --broken-cfg examples/windows/WinDocumentSave.tla=examples/windows/WinDocumentSaveBroken.cfg
+  --broken-cfg examples/windows/WinDocumentSave.tla=examples/windows/WinDocumentSaveBroken.cfg \
+  --risk-tier deep \
+  --pr-summary -
 ```
 
 ---
