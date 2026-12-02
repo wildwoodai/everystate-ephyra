@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="everystate + Ephyra Verification">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E3A5F"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+  </defs>
+  <!-- ~10% transparent outer margin for clean square framing on light and dark themes -->
+  <rect x="24" y="24" width="208" height="208" rx="44" fill="url(#bg)" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="4"/>
+
+  <!-- Closed-loop state machine ring (everystate <-> Ephyra) -->
+  <path d="M 88 90 A 48 48 0 0 1 168 90" fill="none" stroke="url(#accent)" stroke-width="8" stroke-linecap="round"/>
+  <path d="M 168 166 A 48 48 0 0 1 88 166" fill="none" stroke="url(#accent)" stroke-width="8" stroke-linecap="round"/>
+
+  <!-- Loop arrowheads -->
+  <polyline points="154,84 170,92 164,74" fill="none" stroke="#34D399" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <polyline points="102,172 86,164 92,182" fill="none" stroke="#38BDF8" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Formal state nodes -->
+  <circle cx="72" cy="128" r="15" fill="#0F172A" stroke="#38BDF8" stroke-width="7"/>
+  <circle cx="184" cy="128" r="15" fill="#0F172A" stroke="#34D399" stroke-width="7"/>
+
+  <!-- Center verification checkmark -->
+  <circle cx="128" cy="128" r="26" fill="url(#accent)" fill-opacity="0.16" stroke="url(#accent)" stroke-width="4"/>
+  <polyline points="116,128 125,137 142,118" fill="none" stroke="#F8FAFC" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

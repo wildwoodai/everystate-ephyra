@@ -1,0 +1,32 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "everystate-ephyra",
+  "displayName": "everystate + Ephyra Verification",
+  "version": "2.0.0",
+  "description": "Formal TLA+ model checking (everystate) combined with agentic Rust property-based testing (Ephyra) across backend/core, web, iOS, macOS, and Windows apps.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Run comprehensive everystate + Ephyra verification on this project",
+    "Model-check and property-test our web app state, async fetches, and multi-tab sync",
+    "Verify our iOS, macOS, or Windows app for UI concurrency, modal, and crash-recovery bugs"
+  ],
+  "author": {
+    "name": "wildwoodai",
+    "url": "https://github.com/wildwoodai"
+  },
+  "homepage": "https://github.com/wildwoodai/everystate-ephyra",
+  "repository": "https://github.com/wildwoodai/everystate-ephyra",
+  "license": "MIT",
+  "keywords": [
+    "tla+",
+    "formal-verification",
+    "everystate",
+    "ephyra",
+    "property-based-testing",
+    "testing",
+    "concurrency",
+    "playwright",
+    "xcuitest",
+    "flaui"
+  ]
+}

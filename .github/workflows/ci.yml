@@ -1,0 +1,101 @@
+name: Verify Plugin Specs, Scripts & Links
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install everystate CLI
+        run: npm install -g everystate
+
+      - name: Verify all 5 TLA+ specs, 7 broken mutation configs, and conform traces
+        run: |
+          python3 -W error scripts/run_verification_gate.py \
+            --spec examples/core/SpecOracle.tla \
+            --broken-cfg examples/core/SpecOracle.tla=examples/core/SpecOracleBroken.cfg \
+            --trace examples/core/SpecOracle.tla=examples/core/valid_trace.jsonl \
+            --expect-mismatch examples/core/SpecOracle.tla=examples/core/negative_trace.jsonl \
+            --require-actions-from-spec examples/core/SpecOracle.tla \
+            --fail-on-notes \
+            --spec examples/web/WebCartSync.tla \
+            --broken-cfg examples/web/WebCartSync.tla=examples/web/WebCartSyncBroken.cfg \
+            --spec examples/ios/IosTouchCheckout.tla \
+            --broken-cfg examples/ios/IosTouchCheckout.tla=examples/ios/IosTouchCheckoutBrokenTap.cfg \
+            --broken-cfg examples/ios/IosTouchCheckout.tla=examples/ios/IosTouchCheckoutBrokenGesture.cfg \
+            --broken-cfg examples/ios/IosTouchCheckout.tla=examples/ios/IosTouchCheckoutBrokenKill.cfg \
+            --spec examples/macos/MacDocumentSave.tla \
+            --broken-cfg examples/macos/MacDocumentSave.tla=examples/macos/MacDocumentSaveBroken.cfg \
+            --spec examples/windows/WinDocumentSave.tla \
+            --broken-cfg examples/windows/WinDocumentSave.tla=examples/windows/WinDocumentSaveBroken.cfg
+
+      - name: Verify JS worker syntax, fault_proxy, trace_to_seed, and Markdown links
+        run: |
+          node --check scripts/conform_worker.mjs
+          python3 scripts/check_env.py --platform all --json > /dev/null
+          everystate -config examples/web/WebCartSyncBroken.cfg -json examples/web/WebCartSync.tla > /tmp/web_ce.json || true
+          python3 scripts/trace_to_seed.py /tmp/web_ce.json --spec-name WebCartSync --ts-ops --out-json /tmp/web_script.json
+          python3 - <<'PY'
+          import json, re, subprocess, sys, threading, time, urllib.request
+          from pathlib import Path
+
+          # 1. Verify all relative Markdown links resolve
+          root = Path(".")
+          link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+          broken = []
+          for md in sorted(root.rglob("*.md")):
+              for m in link_re.finditer(md.read_text(encoding="utf-8")):
+                  target = m.group(1)
+                  if target.startswith(("http://", "https://", "mailto:", "#", "customization://")):
+                      continue
+                  resolved = (md.parent / target.split("#", 1)[0]).resolve()
+                  if not resolved.exists():
+                      broken.append((str(md), target))
+          assert not broken, f"Broken markdown links: {broken}"
+
+          # 2. Verify fault_proxy hold + out-of-order release
+          proc = subprocess.Popen(
+              [sys.executable, "scripts/fault_proxy.py", "--port", "0"],
+              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+          )
+          try:
+              ready = json.loads(proc.stdout.readline())
+              url = ready["url"]
+              def post(path, body):
+                  req = urllib.request.Request(
+                      f"{url}{path}", data=json.dumps(body).encode(),
+                      headers={"Content-Type": "application/json"}, method="POST",
+                  )
+                  with urllib.request.urlopen(req, timeout=5) as r:
+                      return r.status, json.loads(r.read())
+              post("/__fault/hold", {"method": "POST", "pathPrefix": "/api/pay"})
+              results = {}
+              def call(tag):
+                  req = urllib.request.Request(f"{url}/api/pay/{tag}", data=b"{}", method="POST")
+                  with urllib.request.urlopen(req, timeout=5) as r:
+                      results[tag] = json.loads(r.read())
+              t1 = threading.Thread(target=call, args=("first",))
+              t2 = threading.Thread(target=call, args=("second",))
+              t1.start(); time.sleep(0.05); t2.start(); time.sleep(0.1)
+              post("/__fault/release-next", {"index": 1, "status": 200, "body": {"order": 2}})
+              post("/__fault/release-next", {"index": 0, "status": 200, "body": {"order": 1}})
+              t1.join(timeout=5); t2.join(timeout=5)
+              assert results == {"second": {"order": 2}, "first": {"order": 1}}, results
+          finally:
+              proc.terminate()
+              proc.wait(timeout=5)
+          print("All CI checks passed!")
+          PY
