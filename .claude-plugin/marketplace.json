@@ -1,0 +1,19 @@
+{
+  "name": "everystate-ephyra",
+  "owner": {
+    "name": "wildwoodai",
+    "url": "https://github.com/wildwoodai"
+  },
+  "metadata": {
+    "description": "everystate + Ephyra verification for Claude Code. The Antigravity version lives at the repo root; the Claude Code plugin lives in claude/."
+  },
+  "plugins": [
+    {
+      "name": "everystate-ephyra",
+      "source": "./claude",
+      "description": "Risk-scaled TLA+ model checking (everystate), Rust property-based testing (Ephyra), a read-only auditor agent, and E2E replay for backend, web, iOS, macOS and Windows apps.",
+      "version": "2.1.0",
+      "category": "testing"
+    }
+  ]
+}

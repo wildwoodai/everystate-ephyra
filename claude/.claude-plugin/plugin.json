@@ -1,0 +1,23 @@
+{
+  "name": "everystate-ephyra",
+  "version": "2.1.0",
+  "description": "Risk-scaled verification for Claude Code: TLA+ model checking and trace conformance (everystate), agentic Rust property-based testing (Ephyra), a read-only fresh-context auditor agent, and full-stack and visual E2E replay for backend, web, iOS, macOS and Windows apps.",
+  "author": {
+    "name": "wildwoodai",
+    "url": "https://github.com/wildwoodai"
+  },
+  "homepage": "https://github.com/wildwoodai/everystate-ephyra/tree/main/claude",
+  "repository": "https://github.com/wildwoodai/everystate-ephyra",
+  "license": "MIT",
+  "keywords": [
+    "tla+",
+    "formal-verification",
+    "everystate",
+    "ephyra",
+    "property-based-testing",
+    "concurrency",
+    "playwright",
+    "xcuitest",
+    "flaui"
+  ]
+}
