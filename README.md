@@ -1,4 +1,6 @@
-# everystate + Ephyra Verification Plugin for Antigravity
+# everystate + Ephyra Verification Plugin for Antigravity and Claude Code
+
+> **Two versions, one workflow.** The repo root is the **Antigravity** plugin. The **Claude Code** version lives in [`claude/`](./claude/README.md): the same five skills and auditor agent, rewritten for Claude Code's tools, with the shared scripts and examples packed inside the plugin. Install it with `/plugin marketplace add wildwoodai/everystate-ephyra` then `/plugin install everystate-ephyra@everystate-ephyra`, or as personal skills with `bash claude/install.sh`.
 
 > **Credits & Inspirations — built on the work of:**
 > - **[everystate](https://github.com/mattzcarey/everystate)** by [@mattzcarey](https://github.com/mattzcarey) (MIT License) — lightning-fast, Java-free TLA+ model checker & trace conformance engine in Rust.
@@ -76,6 +78,8 @@ Combining **everystate**, **Ephyra**, and **layered adversarial verification** c
 ---
 
 ## Installation
+
+**Claude Code:** see [claude/README.md](./claude/README.md#install). The options below are for Antigravity.
 
 ### Option 1: Antigravity CLI (Recommended)
 ```bash

@@ -68,6 +68,9 @@ jobs:
                   target = m.group(1)
                   if target.startswith(("http://", "https://", "mailto:", "#", "customization://")):
                       continue
+                  # Unchanged upstream copies keep links into their own repos.
+                  if "references/upstream" in md.as_posix():
+                      continue
                   resolved = (md.parent / target.split("#", 1)[0]).resolve()
                   if not resolved.exists():
                       broken.append((str(md), target))
@@ -106,3 +109,49 @@ jobs:
               proc.wait(timeout=5)
           print("All CI checks passed!")
           PY
+
+  claude-code:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install everystate CLI and Claude Code
+        run: npm install -g everystate @anthropic-ai/claude-code
+
+      - name: Shared scripts and examples match the Antigravity copies
+        run: |
+          diff -r scripts claude/skills/everystate-ephyra/scripts
+          diff -r -x drag-import examples claude/skills/everystate-ephyra/examples
+
+      - name: No Antigravity-only instructions in the Claude version
+        run: |
+          ! grep -rnE "PLUGIN_ROOT|invoke_subagent|TypeName|read_file|run_command|generative_ui|Antigravity" claude \
+            --include=*.md --exclude-dir=upstream --exclude=README.md
+
+      - name: Validate the Claude Code plugin and marketplace
+        run: |
+          claude plugin validate ./claude
+          claude plugin validate .
+
+      - name: Gate runs from inside the Claude plugin
+        working-directory: claude/skills/everystate-ephyra
+        run: |
+          python3 -W error scripts/run_verification_gate.py \
+            --spec examples/core/SpecOracle.tla \
+            --broken-cfg examples/core/SpecOracle.tla=examples/core/SpecOracleBroken.cfg \
+            --trace examples/core/SpecOracle.tla=examples/core/valid_trace.jsonl \
+            --expect-mismatch examples/core/SpecOracle.tla=examples/core/negative_trace.jsonl \
+            --incidents-dir examples/core/SpecOracle.tla=examples/core/incidents \
+            --require-actions-from-spec examples/core/SpecOracle.tla --fail-on-notes \
+            --spec examples/ios/drag-import/DragImport.tla \
+            --broken-cfg examples/ios/drag-import/DragImport.tla=examples/ios/drag-import/DragImportStaleLayout.cfg \
+            --broken-cfg examples/ios/drag-import/DragImport.tla=examples/ios/drag-import/DragImportUnsafeReturn.cfg \
+            --risk-tier deep --pr-summary -
