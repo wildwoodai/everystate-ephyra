@@ -1,14 +1,63 @@
 # everystate + Ephyra Verification Plugin for Antigravity
 
-A closed-loop formal verification + agentic property-based testing plugin for **Google Antigravity** combining:
-- **[everystate](https://github.com/mattzcarey/everystate)** — fast, Java-free TLA+ model checker in Rust with PlusCal (`pcal`), simulation, JSONL trace conformance (`conform`), and an isolated WebAssembly API.
-- **[Ephyra](https://github.com/datadog-labs/ephyra)** — agentic Rust property-based testing with valid-by-construction generators, final-type shrinkers/mutators, in-process LLVM coverage hill-climbing, multi-bug collection, and causality analysis.
+> **Built on the shoulders of two awesome open-source MIT projects:**
+> - **[everystate](https://github.com/mattzcarey/everystate)** by [@mattzcarey](https://github.com/mattzcarey) — lightning-fast, Java-free TLA+ model checker & trace conformance engine in Rust.
+> - **[Ephyra](https://github.com/datadog-labs/ephyra)** by [Datadog Labs](https://github.com/datadog-labs) — agentic Rust property-based testing framework with verifiable generators, shrinkers, coverage hill-climbing, and causality analysis.
+>
+> *All credit for the underlying formal verification and property-based testing engines belongs to their creators and contributors. This repository (`wildwoodai/everystate-ephyra`) is an independent community Antigravity plugin packaging workflows, scripts, references, and platform templates around both tools.*
 
-Together they close each other's blind spots: `everystate` exhaustively proves concurrency, state-machine, and liveness designs, while `Ephyra` drives real code across rich payloads and deep schedules, checking real execution traces against the verified TLA+ model via `everystate conform`.
+---
+
+## What Is This Skill For? (In Simple Terms)
+
+Ordinary unit tests only check the handful of scenarios you explicitly remember to write. The bugs that actually wake teams up at 2 AM hide in the unexpected combinations:
+
+- A user **double-taps "Pay"** before the button disables, or iOS kills the app mid-payment and they get charged twice on relaunch.
+- **Two browser tabs** edit the same cart or an older slow network response arrives *after* a newer one and silently overwrites newer user data.
+- Pressing **`Cmd+S` or `Cmd+W`** on macOS while a save sheet is open closes a window mid-write, or an iCloud/external edit gets blindly clobbered.
+- **Windows Defender or Search Indexer** locks a file during autosave (`ERROR_SHARING_VIOLATION`) and corrupts a user's document.
+
+This plugin teaches your Antigravity AI agent a disciplined, end-to-end workflow to **find, reproduce, shrink, and prove out those exact bugs automatically** — across backend services, web apps, iOS apps, macOS desktop apps, and Windows desktop apps.
+
+---
+
+## Why Is It So Helpful?
+
+Most testing setups suffer from one of two blind spots:
+- **Formal models (TLA+)** find subtle concurrency and design bugs exhaustively, *but they only test a model — not your real code.*
+- **Property-based testing / fuzzing** hammers your real code with thousands of inputs, *but without a precise stateful oracle it often misses subtle protocol/state-machine bugs or doesn't know what "correct" looks like across async steps.*
+
+Combining **everystate** and **Ephyra** closes both blind spots at once:
+
+| What You Need | How This Plugin Helps |
+|---|---|
+| **Catch design bugs before shipping** | **everystate** exhaustively checks *every reachable interleaving* of your state machine in milliseconds (no Java required) — catching race conditions, deadlocks, and stuck spinners that random tests miss. |
+| **Catch real-code & edge-case bugs** | **Ephyra** throws thousands of valid-by-construction interaction sequences and edge-case payloads at your *real code*, uses code coverage to hunt down untested error branches, and automatically **shrinks** every failure down to the smallest 3–5 step reproducer. |
+| **Prevent model-vs-code drift** | **`everystate conform`** reads the trace emitted by your real running app and checks every single step against your verified TLA+ design — catching the exact moment real code diverges from the spec. |
+| **No fake-green tests** | Enforces **4 built-in verification gates** (broken-mutation "see it fail" check, `ephyra check` generator verification, negative-trace "see `conform` fail" check, and full action coverage) so you never get fooled by a vacuous spec or a broken test harness. |
+| **Zero-flake real UI replay** | Includes a deterministic localhost **fault-injection proxy** (`scripts/fault_proxy.py`) so Playwright, `XCUITest`, and `FlaUI` can replay exact out-of-order network responses and crashes on the real UI without flaky `sleep()` hacks. |
+
+---
+
+## How It Works (4 Simple Steps)
+
+```text
+ 1. List Promises      2. Model-Check Design       3. Fuzz Real Code (Tier 1)      4. Replay Real UI (Tier 2)
+ (never double-charge, ──► everystate checks all ──► Ephyra runs 1,000s of ops   ──► Playwright / XCUITest /
+  never lose edits,        possible interleavings    against real code + checks      FlaUI replays shrunk bugs
+  never wedge UI)          + broken-guard check      traces via everystate conform   with deterministic faults
+```
+
+1. **Define what "correct" means first:** The agent reads your code and docs to build a concise **Promise Inventory** of the highest-risk flows (payments, sync, navigation, saving, auth, crash recovery).
+2. **Verify the design (`everystate`):** Writes a small, fast TLA+ (or PlusCal) blueprint of the interleavable steps, checks safety & liveness exhaustively, and proves the checks actually work by flipping a guard in a broken `.cfg` and watching it fail.
+3. **Hammer the real implementation (`Ephyra` + `everystate conform`):** Drives your real code at high speed in a deterministic headless harness (Tier 1), verifies every trace against the TLA+ model, uses coverage feedback to reach deep error paths, and shrinks any bug down to a minimal replayable sequence.
+4. **Verify the real UI & OS behavior (Tier 2):** Replays counterexamples and shrunk bug sequences on the real browser, iOS Simulator, macOS window, or Windows desktop app — checking real gestures, menus, shortcuts, multi-tab sync, file locks, accessibility, and crash recovery.
 
 ---
 
 ## Included Skills (5)
+
+Instead of one bloated prompt, the plugin splits cleanly into a lean core plus four platform-tailored skills so the agent loads only the exact tooling and bug playbooks your app needs:
 
 | Skill | Target Platform | Tier 1 (Fast Headless Core) | Tier 2 (Real UI Replay) |
 |---|---|---|---|
@@ -33,7 +82,9 @@ git clone https://github.com/wildwoodai/everystate-ephyra ~/.gemini/config/plugi
 ```
 
 ### Option 3: Team Project Auto-Load
-Copy or submodule this plugin into `<your-project>/.agents/plugins/everystate-ephyra/` so every teammate gets all 5 skills automatically when opening the repository.
+Copy or add this repo as a git submodule at `<your-project>/.agents/plugins/everystate-ephyra/` so every teammate gets all 5 skills automatically when opening the project in Antigravity.
+
+Once installed, invoke any skill naturally in chat or explicitly via slash commands (`/everystate-ephyra`, `/everystate-ephyra-web`, `/everystate-ephyra-ios`, `/everystate-ephyra-macos`, `/everystate-ephyra-windows`).
 
 ---
 
@@ -92,17 +143,6 @@ python3 scripts/run_verification_gate.py \
 
 ---
 
-## Credits & Acknowledgments
-
-This plugin is built on top of two remarkable open-source verification projects — all credit for the underlying engines belongs to their creators and contributors:
-
-- **[everystate](https://github.com/mattzcarey/everystate)** by [@mattzcarey](https://github.com/mattzcarey) (MIT License) — lightning-fast, Java-free TLA+ model checker in Rust with PlusCal translation, simulation, JSONL trace conformance (`everystate conform`), and WebAssembly support.
-- **[Ephyra](https://github.com/datadog-labs/ephyra)** by [Datadog Labs](https://github.com/datadog-labs) (MIT License) — property-based testing library and CLI for the LLM era, featuring verifiable generators, final-type shrinkers/mutators, in-process LLVM coverage hill-climbing, multi-bug collection, and causality analysis.
-
-*Note: `wildwoodai/everystate-ephyra` is an independent community Antigravity plugin that packages workflows, scripts, references, and platform templates around these tools; it is not officially affiliated with or endorsed by Datadog or the `everystate` maintainers.*
-
----
-
 ## License
 
-MIT — see [LICENSE](./LICENSE).
+MIT — see [LICENSE](./LICENSE). Upstream tools **[everystate](https://github.com/mattzcarey/everystate)** and **[Ephyra](https://github.com/datadog-labs/ephyra)** are also MIT-licensed by their respective authors.
