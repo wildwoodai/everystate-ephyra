@@ -92,6 +92,17 @@ python3 scripts/run_verification_gate.py \
 
 ---
 
+## Credits & Acknowledgments
+
+This plugin is built on top of two remarkable open-source verification projects — all credit for the underlying engines belongs to their creators and contributors:
+
+- **[everystate](https://github.com/mattzcarey/everystate)** by [@mattzcarey](https://github.com/mattzcarey) (MIT License) — lightning-fast, Java-free TLA+ model checker in Rust with PlusCal translation, simulation, JSONL trace conformance (`everystate conform`), and WebAssembly support.
+- **[Ephyra](https://github.com/datadog-labs/ephyra)** by [Datadog Labs](https://github.com/datadog-labs) (MIT License) — property-based testing library and CLI for the LLM era, featuring verifiable generators, final-type shrinkers/mutators, in-process LLVM coverage hill-climbing, multi-bug collection, and causality analysis.
+
+*Note: `wildwoodai/everystate-ephyra` is an independent community Antigravity plugin that packages workflows, scripts, references, and platform templates around these tools; it is not officially affiliated with or endorsed by Datadog or the `everystate` maintainers.*
+
+---
+
 ## License
 
 MIT — see [LICENSE](./LICENSE).
